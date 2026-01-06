@@ -1,0 +1,23 @@
+# Kharagpur Data Science Hackathon 2026 - Track A
+# Python 3.10+ required
+
+# Core framework
+pathway>=0.8.0
+
+# Vector store
+faiss-cpu>=1.7.4
+
+# LLM interaction
+requests>=2.31.0
+
+# Data processing
+numpy>=1.24.0
+pandas>=2.0.0
+
+# Utilities
+python-dotenv>=1.0.0
+pydantic>=2.0.0
+
+# Development
+pytest>=7.4.0
+black>=23.0.0
