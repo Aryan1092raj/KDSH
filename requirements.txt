@@ -7,17 +7,11 @@ pathway>=0.8.0
 # Vector store
 faiss-cpu>=1.7.4
 
-# LLM interaction
-requests>=2.31.0
+# LLM inference (Hugging Face)
+transformers>=4.30.0
+torch>=2.0.0
+huggingface_hub>=0.16.0
 
-# Data processing
+# Data processing (transitive, listed for clarity)
 numpy>=1.24.0
 pandas>=2.0.0
-
-# Utilities
-python-dotenv>=1.0.0
-pydantic>=2.0.0
-
-# Development
-pytest>=7.4.0
-black>=23.0.0
