@@ -1,12 +1,20 @@
-# Python
+########################################
+# Python / Project
+########################################
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
+
+# Virtual environments
+.venv/
+.venv311/
 env/
 venv/
 ENV/
+
+# Build artifacts
 build/
 develop-eggs/
 dist/
@@ -23,32 +31,24 @@ wheels/
 .installed.cfg
 *.egg
 
-# IDEs
+# Caches / tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# IDEs / Editors
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# Data
-data/
-novels/
-backstories/
-*.txt
-*.csv
-!requirements.txt
-
-# Logs
-*.log
-
 # OS
 .DS_Store
 Thumbs.db
 
-# Model cache
-models/
-.cache/
-
 # Outputs
 results.csv
 output/
+*.log
