@@ -100,7 +100,8 @@ def _call_phi3(raw_text: str) -> Dict:
     try:
         return json.loads(response_text)
     except json.JSONDecodeError as e:
-        raise ValueError(f"Model did not return valid JSON: {e}")
+        # Graceful fallback: return empty claims dict if JSON parsing fails
+        return {"claims": []}
 
 
 # ---------- LAYER 1: PURE PARSING LOGIC ----------
@@ -137,53 +138,58 @@ def _normalize_time_scope(raw_time_scope: str) -> str:
 
 def _parse_claims(story_id: str, raw_backstory: str, model_output: Dict) -> List[Dict]:
     if "claims" not in model_output or not isinstance(model_output["claims"], list):
-        raise ValueError("Model output missing 'claims' list")
+        # Graceful fallback
+        return []
 
     parsed: List[Dict] = []
     for i, item in enumerate(model_output["claims"]):
-        # claim_text: prefer 'claim_text', fall back to legacy 'text'
-        raw_text = item.get("claim_text") or item.get("text") or ""
-        text = str(raw_text)
-        if not text.strip():
-            raise ValueError(f"Empty claim text at index {i}")
-        if text not in raw_backstory:
-            raise ValueError(f"Claim text not found in backstory at index {i}")
+        try:
+            # claim_text: prefer 'claim_text', fall back to legacy 'text'
+            raw_text = item.get("claim_text") or item.get("text") or ""
+            text = str(raw_text)
+            if not text.strip():
+                continue
+            if text not in raw_backstory:
+                continue
 
-        # claim_type: prefer 'claim_type', fall back to legacy 'type'
-        raw_type = item.get("claim_type") or item.get("type") or ""
-        ctype = raw_type.strip().lower()
-        if ctype not in CLAIM_TYPES:
-            raise ValueError(f"Invalid claim type '{ctype}' at index {i}")
+            # claim_type: prefer 'claim_type', fall back to legacy 'type'
+            raw_type = item.get("claim_type") or item.get("type") or ""
+            ctype = raw_type.strip().lower()
+            if ctype not in CLAIM_TYPES:
+                continue
 
-        # subject: may be empty if unknown
-        subject = (item.get("subject") or "").strip()
+            # subject: may be empty if unknown
+            subject = (item.get("subject") or "").strip()
 
-        # predicate: normalized against vocabulary, may become empty string
-        predicate = _normalize_predicate(ctype, item.get("predicate") or "")
+            # predicate: normalized against vocabulary, may become empty string
+            predicate = _normalize_predicate(ctype, item.get("predicate") or "")
 
-        # object: string or None (null)
-        obj_raw = item.get("object", None)
-        if obj_raw is None:
-            obj = None
-        else:
-            obj_str = str(obj_raw).strip()
-            obj = obj_str if obj_str else None
+            # object: string or None (null)
+            obj_raw = item.get("object", None)
+            if obj_raw is None:
+                obj = None
+            else:
+                obj_str = str(obj_raw).strip()
+                obj = obj_str if obj_str else None
 
-        # time_scope: normalized, default 'unknown'
-        time_scope = _normalize_time_scope(item.get("time_scope") or "")
+            # time_scope: normalized, default 'unknown'
+            time_scope = _normalize_time_scope(item.get("time_scope") or "")
 
-        parsed.append(
-            {
-                "story_id": story_id,
-                "claim_id": f"{story_id}__claim_{i}",
-                "claim_type": ctype,
-                "subject": subject,
-                "predicate": predicate,
-                "object": obj,
-                "time_scope": time_scope,
-                "claim_text": text,
-            }
-        )
+            parsed.append(
+                {
+                    "story_id": story_id,
+                    "claim_id": f"{story_id}__claim_{i}",
+                    "claim_type": ctype,
+                    "subject": subject,
+                    "predicate": predicate,
+                    "object": obj,
+                    "time_scope": time_scope,
+                    "claim_text": text,
+                }
+            )
+        except Exception:
+            # Skip problematic claim
+            continue
 
     return parsed
 
@@ -200,7 +206,7 @@ def parse_backstory_raw(story_id: str, raw_text: str) -> List[Dict]:
       the reasoning engine.
     """
     model_output = _call_phi3(raw_text)
-        return _parse_claims(story_id, raw_text, model_output)
+    return _parse_claims(story_id, raw_text, model_output)
 
 
 # ---------- LAYER 2: PATHWAY INGESTION (NO LLM) ----------

@@ -11,7 +11,7 @@ Design:
 """
 
 from typing import Dict, Optional
-from transformers import pipeline
+from transformers import AutoConfig, pipeline
 import torch
 import json
 
@@ -49,19 +49,24 @@ class HFLLM:
         
         self.model_id = model_id
         self.pipe = None
+        self.tokenizer = None
         self.device = 'cpu'
+        self.task = None
+        self.model_cap = MODEL_CAPS.get(model_id)
         self._initialized = True
     
     def _ensure_loaded(self):
         """Lazy-load pipeline from Hugging Face Hub."""
         if self.pipe is None:
-            # Auto-detect task based on model
+            config = AutoConfig.from_pretrained(self.model_id, trust_remote_code=True)
+            self.task = "text2text-generation" if getattr(config, "is_encoder_decoder", False) else "text-generation"
             self.pipe = pipeline(
-                "text-generation",
+                self.task,
                 model=self.model_id,
                 trust_remote_code=True,
                 device='cpu',  # Force CPU-only
             )
+            self.tokenizer = self.pipe.tokenizer
     
     def generate(
         self,
@@ -88,9 +93,14 @@ class HFLLM:
         self._ensure_loaded()
         
         # Generate with deterministic settings
+        caps = [max_length, self.model_cap]
+        if self.tokenizer is not None and getattr(self.tokenizer, "model_max_length", None):
+            caps.append(self.tokenizer.model_max_length)
+        effective_max = min(v for v in caps if v)
+
         outputs = self.pipe(
             prompt,
-            max_new_tokens=max_length,
+            max_new_tokens=effective_max,
             temperature=0.0,  # Deterministic
             do_sample=False,  # Greedy decoding
             return_full_text=False,
@@ -151,9 +161,17 @@ class StructuredHFLLM(HFLLM):
 
 # Model registry: maps functional names to HF model IDs
 MODEL_REGISTRY = {
-    'mistral': 'mistralai/Mistral-7B-Instruct-v0.1',
-    'qwen': 'Qwen/Qwen2.5-7B-Instruct',
+    'qwen-small': 'Qwen/Qwen2.5-0.5B-Instruct',
+    'qwen-medium': 'Qwen/Qwen2.5-1.5B-Instruct',
     'phi3': 'microsoft/Phi-3-mini-4k-instruct',
+    'flan-t5-small': 'google/flan-t5-small',
+}
+
+MODEL_CAPS = {
+    'Qwen/Qwen2.5-1.5B-Instruct': 2048,
+    'Qwen/Qwen2.5-0.5B-Instruct': 1024,
+    'microsoft/Phi-3-mini-4k-instruct': 2048,
+    'google/flan-t5-small': 512,
 }
 
 
@@ -176,8 +194,8 @@ def get_model(model_name: str) -> HFLLM:
 
 # Legacy compatibility: expose HF models by Ollama names
 LEGACY_OLLAMA_TO_HF = {
-    'mistral:7b-instruct': 'mistralai/Mistral-7B-Instruct-v0.1',
-    'qwen2.5:7b-instruct': 'Qwen/Qwen2.5-7B-Instruct',
+    'qwen2.5:1.5b-instruct': 'Qwen/Qwen2.5-1.5B-Instruct',
+    'qwen2.5:0.5b-instruct': 'Qwen/Qwen2.5-0.5B-Instruct',
     'phi3:mini': 'microsoft/Phi-3-mini-4k-instruct',
 }
 

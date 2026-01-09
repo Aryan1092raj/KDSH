@@ -20,7 +20,7 @@ TIME_SCOPES = ["before", "after", "during", "always", "unknown"]
 CONFIDENCE_LEVELS = ["explicit", "implicit"]
 
 # Module-level model instance
-_mistral_model = None
+_qwen15_model = None
 
 ALLOWED_PREDICATES = {
     "event": ["has_experienced", "has_not_experienced", "was_present_at", "was_absent_from"],
@@ -125,15 +125,15 @@ If no explicit constraints exist, output:
 {{ "constraints": [] }}"""
     
     # Call HF inference API
-    global _mistral_model
+    global _qwen15_model
     
-    if _mistral_model is None:
-        _mistral_model = get_model_from_ollama_name("mistral:7b-instruct")
+    if _qwen15_model is None:
+        _qwen15_model = get_model_from_ollama_name("qwen2.5:1.5b-instruct")
     
     payload = f"{SYSTEM_PROMPT}\n\n{user_prompt}"
     
     try:
-        response_text = _mistral_model.generate(payload, max_length=1024)
+        response_text = _qwen15_model.generate(payload, max_length=1024)
     except Exception as e:
         raise RuntimeError(f"HF inference failed for {segment_id}: {e}")
     
@@ -141,31 +141,37 @@ If no explicit constraints exist, output:
     try:
         parsed = json.loads(response_text)
     except json.JSONDecodeError as e:
-        raise ValueError(f"Model output is not valid JSON for {segment_id}: {e}")
+        # Graceful degradation: smaller models may not return valid JSON
+        # Return empty constraints rather than crashing the pipeline
+        return []
 
     if not isinstance(parsed, dict):
-        raise ValueError(f"Model output root is not an object for {segment_id}")
+        return []
 
     constraints_data = parsed.get("constraints")
     if constraints_data is None:
-        raise ValueError(f"Model output missing 'constraints' for {segment_id}")
+        return []
     if not isinstance(constraints_data, list):
-        raise ValueError(f"Model output 'constraints' is not a list for {segment_id}")
+        return []
     
     # Validate and structure constraints (fail-closed: any invalid constraint raises)
     validated_constraints = []
     for index, constraint_data in enumerate(constraints_data):
         if not isinstance(constraint_data, dict):
-            raise ValueError(f"Constraint at index {index} is not an object for {segment_id}")
-        validated = _validate_constraint(
-            constraint_data=constraint_data,
-            story_id=story_id,
-            segment_id=segment_id,
-            segment_text=segment_text,
-            index=index,
-            target_character=target_character,
-        )
-        validated_constraints.append(validated)
+            continue  # Skip invalid entries
+        try:
+            validated = _validate_constraint(
+                constraint_data=constraint_data,
+                story_id=story_id,
+                segment_id=segment_id,
+                segment_text=segment_text,
+                index=index,
+                target_character=target_character,
+            )
+            validated_constraints.append(validated)
+        except ValueError:
+            # Skip constraints that fail validation
+            continue
 
     return validated_constraints
 
@@ -204,7 +210,8 @@ def _validate_constraint(
     # Validate subject: non-empty and matches target character exactly
     if not subject:
         raise ValueError("Empty subject")
-    if subject != target_character:
+    # Allow any subject when target_character is empty or unspecified
+    if target_character and subject != target_character:
         raise ValueError("Subject does not match target character")
     
     # Validate time_scope

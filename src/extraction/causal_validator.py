@@ -1,6 +1,6 @@
 """
 Causal Validator Module
-Validates proposed causal constraints using Qwen2.5 7B Instruct.
+Validates proposed causal constraints using Qwen2.5 0.5B Instruct.
 Strict YES/NO validation only.
 
 NOTE:
@@ -11,8 +11,7 @@ NOTE:
 
 from ..utils.hf_llm import get_model_from_ollama_name
 
-
-MODEL_NAME = "qwen2.5:7b-instruct"
+MODEL_NAME = "qwen2.5:0.5b-instruct"
 _qwen_model = None
 
 
@@ -53,7 +52,7 @@ def validate_causal_with_qwen(
     obj: str | None,
     evidence_text: str,
 ) -> bool:
-    """Validate a proposed causal constraint using Qwen2.5 7B Instruct.
+    """Validate a proposed causal constraint using Qwen2.5 0.5B Instruct.
 
     This function performs a single HF Transformers inference call and returns True
     only if Qwen responds with an exact "YES".
