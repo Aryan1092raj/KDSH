@@ -37,6 +37,18 @@ wheels/
 .ruff_cache/
 .cache/
 
+# HuggingFace / model cache
+.hf_cache/
+.huggingface/
+.cache/huggingface/
+HF_HOME/
+
+# Large model files
+*.safetensors
+*.bin
+*.pt
+*.pth
+
 # IDEs / Editors
 .vscode/
 .idea/
